@@ -1,0 +1,9 @@
+Base = exatamente o SDIO que o LibreELEC-AML 9.2.8.21 (S805/HD18Q) compila:
+- dtechsrv/linux-amlogic 1be06c2371eb3cc3376b282cf77b4d4dee50f01f, drivers/amlogic/mmc/ (todos os arquivos)
+  (iguais a LibreELEC/linux-amlogic amlogic-3.10.y 95ba9d62, exceto aml_sdio.c: o dtechsrv troca bounce buffer por dma_map_sg)
+- patch do LibreELEC-AML aplicado no build: patches/le-018-reduce-sdio-log-messages.patch
+  (dtechsrv/LibreELEC-AML packages/linux/patches/amlogic-3.10/018-reduce-sdio-log-messages.patch)
+Config do LE: CONFIG_MMC_AML=y, CONFIG_MMC_AML_DEBUG desligado. DT de referencia: o do LibreELEC HD18Q (le-hd18q.dts)
+vendor/ fica intocado; patches/ = so o que o LibreELEC aplica.
+
+vendor-inc/: headers mach/ plat/ linux/amlogic/ do mesmo dtechsrv/linux-amlogic 1be06c23 (arch/arm/mach-meson8b/include, arch/arm/plat-meson/include, include/), intocados; hashes em .vendor-inc.sha256

@@ -1,0 +1,122 @@
+diff -ru a/drivers/amlogic/mmc/aml_sdio.c b/drivers/amlogic/mmc/aml_sdio.c
+--- a/drivers/amlogic/mmc/aml_sdio.c	2026-12-05 20:58:59.169989085 -0300
++++ b/drivers/amlogic/mmc/aml_sdio.c	2026-12-05 20:59:47.239989066 -0300
+@@ -1156,10 +1156,10 @@
+     .enable_sdio_irq = aml_sdio_enable_irq,
+     .get_cd = aml_sdio_get_cd,
+     .get_ro = aml_sdio_get_ro,
+-	.hw_reset = aml_emmc_hw_reset,
++	.card_hw_reset = aml_emmc_hw_reset,
+ };
+ 
+-static ssize_t sdio_debug_func(struct class *class, struct class_attribute *attr, const char *buf, size_t count)
++static ssize_t sdio_debug_func(const struct class *class, const struct class_attribute *attr, const char *buf, size_t count)
+ {
+ //    struct amlsd_host *host = container_of(class, struct amlsd_host, debug);
+ 
+@@ -1169,8 +1169,8 @@
+     return count;
+ }
+ 
+-static ssize_t show_sdio_debug(struct class *class,
+-                    struct class_attribute *attr,	char *buf)
++static ssize_t show_sdio_debug(const struct class *class,
++                    const struct class_attribute *attr,	char *buf)
+ {
+ //    struct amlsd_host *host = container_of(class, struct amlsd_host, debug);
+ 
+@@ -1223,8 +1223,7 @@
+ 
+ 	host->debug.name = kzalloc(strlen((const char*)AML_SDIO_MAGIC)+1, GFP_KERNEL);
+ 	strcpy((char *)(host->debug.name), (const char*)AML_SDIO_MAGIC);
+-	host->debug.class_attrs = sdio_class_attrs;
+-	if(class_register(&host->debug))
++	if(class_register(&host->debug) || class_create_file(&host->debug, &sdio_class_attrs[0]))
+ 		printk(" class register nand_class fail!\n");
+ 
+     return host;
+@@ -1270,7 +1269,7 @@
+         // if(pdata->parts){
+         if (pdata->port == PORT_SDIO_C) {
+             if (is_emmc_exist(host)) {
+-                mmc->is_emmc_port = 1;
++                /* vendorwrap: is_emmc_port nao existe no 7.2 */
+                 // add_part_table(pdata->parts, pdata->nr_parts);
+                 // mmc->add_part = add_emmc_partition;
+             } else { // there is not eMMC/tsd
+@@ -1302,7 +1301,7 @@
+ 
+         mmc->index = i;
+         mmc->ops = &aml_sdio_ops;
+-        mmc->alldev_claim = &aml_sdio_claim;
++        /* vendorwrap: alldev_claim -> serializacao na compat (vw_mmc_add_host) */
+         mmc->ios.clock = 400000;
+         mmc->ios.bus_width = MMC_BUS_WIDTH_1;
+         mmc->max_blk_count = 256;
+@@ -1310,17 +1309,14 @@
+         mmc->max_seg_size = mmc->max_req_size;
+         mmc->max_segs = 1;
+         mmc->ocr_avail = pdata->ocr_avail;
+-        mmc->ocr = pdata->ocr_avail;
+         mmc->caps = pdata->caps;
+         mmc->caps2 = pdata->caps2;
+         mmc->f_min = pdata->f_min;
+         mmc->f_max = pdata->f_max;
+ 
+         if (aml_card_type_sdio(pdata)) { // if sdio_wifi
+-            mmc->host_rescan_disable = true;
+ 			mmc->rescan_entered = 1; // do NOT run mmc_rescan for the first time
+         } else {
+-            mmc->host_rescan_disable = false;
+ 			mmc->rescan_entered = 0;
+         }
+         if(pdata->port_init)
+@@ -1386,7 +1382,7 @@
+     return ret;
+ }
+ 
+-int aml_sdio_remove(struct platform_device *pdev)
++void aml_sdio_remove(struct platform_device *pdev)
+ {
+     struct amlsd_host* host = platform_get_drvdata(pdev);
+     struct mmc_host* mmc;
+@@ -1404,7 +1400,6 @@
+     aml_devm_pinctrl_put(host);
+ 
+     kfree(host);
+-    return 0;
+ }
+ 
+ static const struct of_device_id aml_sdio_dt_match[]={
+diff -ru a/drivers/amlogic/mmc/amlsd.c b/drivers/amlogic/mmc/amlsd.c
+--- a/drivers/amlogic/mmc/amlsd.c	2026-12-05 20:58:59.169989085 -0300
++++ b/drivers/amlogic/mmc/amlsd.c	2026-12-05 20:59:07.559989082 -0300
+@@ -80,9 +80,10 @@
+ 	if (!this)
+ 		return 0;
+ 
+-	return seq_printf(m, "%s%d: %8.8llx %8.8x \"%s\"\n", dev_name,
++	seq_printf(m, "%s%d: %8.8llx %8.8x \"%s\"\n", dev_name,
+ 		        i+1,(unsigned long long)this->size,
+ 		       512*1024, this->name);
++	return 0;
+ }
+ 
+ static int card_proc_show(struct seq_file *m, void *v)
+@@ -115,6 +116,7 @@
+  * @part: partition table
+  * @nr_part: partition numbers
+  */
++#ifndef VW_NO_EMMC_PARTITIONS /* vendorwrap: usa internos da camada de blocos do 3.10 (hd_struct); a placa nao tem eMMC */
+ int add_part_table(struct mtd_partition * part, unsigned int nr_part)
+ {
+ 	unsigned int i;
+@@ -271,6 +273,8 @@
+ }
+ 
+ EXPORT_SYMBOL(add_emmc_partition);
++#endif
++
+ 
+ /*-----------sg copy buffer------------*/
+ 

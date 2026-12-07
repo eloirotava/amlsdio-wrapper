@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * No "amlogic,aml_sdio" que o driver vendor (3.10) espera, copiado do DT do
+ * LibreELEC-AML 9.2.8.21 (HD18Q, Meson8b). Aplicado em tempo de execucao como
+ * overlay; o DT do mainline nao e alterado. Variante so com o Wi-Fi (porta A). Os estados de pinctrl sao
+ * resolvidos por nome na compat (mesmas mascaras do LE).
+ */
+/dts-v1/;
+/plugin/;
+
+&{/} {
+	aml-sdio {
+		compatible = "amlogic,aml_sdio";
+		dev_name = "aml_sdio.0";
+		status = "okay";
+		reg = <0xc1108c20 0x20>;
+		pinctrl-names = "sd_clk_cmd_pins", "sd_all_pins", "emmc_clk_cmd_pins",
+				"emmc_all_pins", "sdio_clk_cmd_pins", "sdio_all_pins",
+				"sd_1bit_pins";
+
+		/* porta B (SD) omitida: soquete com defeito nesta caixa */
+
+		sdio {
+			status = "ok";
+			port = <0>;
+			pinname = "sdio";
+			ocr_avail = <0x200000>;
+			caps = "MMC_CAP_4_BIT_DATA", "MMC_CAP_SDIO_IRQ",
+			       "MMC_CAP_MMC_HIGHSPEED", "MMC_CAP_SD_HIGHSPEED",
+			       "MMC_CAP_NONREMOVABLE";
+			f_min = <300000>;
+			f_max = <50000000>;
+			max_req_size = <0x20000>;
+			card_type = <3>;
+		};
+	};
+};

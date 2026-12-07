@@ -1,0 +1,14 @@
+[Unit]
+Description=SDIO vendor (aml_sdio) + Wi-Fi SSV6051 (ssvwrap)
+DefaultDependencies=no
+After=systemd-modules-load.service
+Before=network-pre.target NetworkManager.service wpa_supplicant.service
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/vendorwrap-sdio.sh
+
+[Install]
+WantedBy=sysinit.target
