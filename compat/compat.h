@@ -19,6 +19,14 @@
 #define CONFIG_VMSPLIT_2G 1
 
 #include <linux/interrupt.h>
+/* card detect: the vendor's GPIO IRQ lines go through compat/cd_irq.c */
+int amlw_cd_request_threaded_irq(unsigned int irq, irq_handler_t handler,
+				 irq_handler_t thread, unsigned long flags,
+				 const char *name, void *dev);
+void amlw_cd_free_irq(unsigned int irq, void *dev);
+void amlw_cd_note(unsigned int pin, unsigned int flag);
+#define request_threaded_irq(i, h, t, f, n, d) amlw_cd_request_threaded_irq(i, h, t, f, n, d)
+#define free_irq(i, d) amlw_cd_free_irq(i, d)
 #ifndef IRQF_DISABLED
 #define IRQF_DISABLED 0			/* removido no 4.1; ja era o comportamento padrao */
 #endif

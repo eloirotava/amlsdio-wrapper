@@ -387,7 +387,7 @@ int amlogic_gpio_name_map_num(const char *name)
 	return -EINVAL;
 }
 
-static struct gpio_desc *vw_pin_desc(unsigned int pin)
+struct gpio_desc *vw_pin_desc(unsigned int pin)
 {
 	struct gpio_device *gdev;
 	struct gpio_desc *d;
@@ -457,9 +457,10 @@ int amlogic_set_pull_up_down(unsigned int pin, unsigned int val, const char *own
 			PIN_CONFIG_BIAS_PULL_UP : PIN_CONFIG_BIAS_PULL_DOWN, 1));
 }
 
-/* roteamento de IRQ de GPIO (deteccao de cartao): os request_irq do vendor estao comentados */
+/* GPIO IRQ routing for card detect: noted here, wired in compat/cd_irq.c */
 int amlogic_gpio_to_irq(unsigned int pin, const char *owner, unsigned int flag)
 {
+	amlw_cd_note(pin, flag);
 	return 0;
 }
 

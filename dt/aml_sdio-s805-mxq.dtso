@@ -24,12 +24,14 @@
 			pinname = "sd";
 			ocr_avail = <0x200000>;
 			/*
-			 * LE: irq_in = <3>; irq_out = <5> (linhas fixas INT_GPIO_n do 3.10,
-			 * que no 7.2 passam pelo meson-gpio-intc). Sem elas o vendor so le o
-			 * CD no probe. Nao usar MMC_CAP_NEEDS_POLL: cada consulta remuxa os
-			 * pinos para a porta B e o Wi-Fi (porta A) perde a interrupcao DAT1,
-			 * porque o enable_sdio_irq do vendor so troca a porta, nao o pinmux.
+			 * Card detect as in LibreELEC: gpio_cd (CARD_6) on the GPIO IRQ
+			 * lines irq_in (falling, card in) and irq_out (rising, card out);
+			 * compat/cd_irq.c maps them to meson-gpio-intc. Do not use
+			 * MMC_CAP_NEEDS_POLL: every poll remuxes the pins to port B and the
+			 * Wi-Fi (port A) loses its DAT1 interrupt.
 			 */
+			irq_in = <3>;
+			irq_out = <5>;
 			caps = "MMC_CAP_4_BIT_DATA", "MMC_CAP_MMC_HIGHSPEED",
 			       "MMC_CAP_SD_HIGHSPEED";
 			f_min = <300000>;
