@@ -7,8 +7,10 @@
  * rising = card out) and then request_threaded_irq(INT_GPIO_0 + line, ...)
  * for each, with its own handler and thread (which calls mmc_detect_change).
  *
- * On a current kernel those lines are virtual IRQs of meson-gpio-intc, reached
- * through gpiod_to_irq(). The Meson8b controller has no "both edges" mode, so
+ * On a current kernel those lines are inputs of meson-gpio-intc; the Meson8b
+ * pin controller has no gpio-to-irq, so the input number comes from the
+ * mainline pinctrl-meson8b bank table (cbus pin offset -> irq_first) and the
+ * IRQ is mapped on the gpio-intc node directly. The Meson8b controller has no "both edges" mode, so
  * one IRQ is used and its edge is flipped after each event; each event is
  * handed to the vendor handler/thread registered for that edge. vendor/ is
  * untouched: compat.h redirects the vendor's request_threaded_irq here.
@@ -19,6 +21,8 @@
 #include <linux/interrupt.h>
 #include <linux/irq.h>
 #include <linux/gpio/consumer.h>
+#include <linux/of.h>
+#include <linux/irqdomain.h>
 #include <mach/irqs.h>
 #include <mach/gpio.h>
 
@@ -46,6 +50,35 @@ void amlw_cd_note(unsigned int pin, unsigned int flag)
 	lines[b].routed = true;
 	lines[b].pin = pin;
 	lines[b].type = (flag >> 16) & 3;
+}
+
+/* pinctrl-meson8b BANK(): cbus pin offsets [first, last] -> gpio-intc irq_first */
+static const struct { u8 first, last, irq_first; } cd_banks[] = {
+	{ 47, 53, 43 },		/* CARD_0..CARD_6 */
+};
+
+static int cd_map_irq(unsigned int pin)
+{
+	struct irq_fwspec spec = { .param_count = 2 };
+	struct device_node *np;
+	unsigned int i, off = pin & 0xff;
+	int virq = -ENOENT;
+
+	if (pin & ~0xffu)		/* AO pins: not wired here */
+		return -EINVAL;
+	for (i = 0; i < ARRAY_SIZE(cd_banks); i++)
+		if (off >= cd_banks[i].first && off <= cd_banks[i].last)
+			spec.param[0] = cd_banks[i].irq_first + off - cd_banks[i].first;
+	if (!spec.param[0])
+		return -EINVAL;
+	np = of_find_compatible_node(NULL, NULL, "amlogic,meson8b-gpio-intc");
+	if (!np)
+		return -ENODEV;
+	spec.fwnode = of_fwnode_handle(np);
+	spec.param[1] = IRQ_TYPE_EDGE_FALLING;
+	virq = irq_create_fwspec_mapping(&spec);
+	of_node_put(np);
+	return virq ? virq : -ENXIO;
 }
 
 static irqreturn_t cd_thread(int irq, void *unused)
@@ -93,8 +126,8 @@ int amlw_cd_request_threaded_irq(unsigned int irq, irq_handler_t handler,
 		pr_warn("amlsdio-wrapper: card detect GPIO unavailable, card seen at load only\n");
 		return 0;
 	}
-	ret = gpiod_to_irq(cd_desc);
-	if (ret < 0) {
+	ret = cd_map_irq(lines[b].pin);
+	if (ret <= 0) {
 		pr_warn("amlsdio-wrapper: card detect GPIO has no IRQ (%d), card seen at load only\n", ret);
 		return 0;
 	}
